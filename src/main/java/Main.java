@@ -91,7 +91,9 @@ public class Main {
                 if (c == '"') inDoubleQuote = false;
                 else current.append(c);
             } else {
-                if (c == '\'') inSingleQuote = true;
+                if (c == '\\' && i + 1 < input.length()) {
+                    current.append(input.charAt(++i));
+                } else if (c == '\'') inSingleQuote = true;
                 else if (c == '"') inDoubleQuote = true;
                 else if (c == ' ' || c == '\t') {
                     if (current.length() > 0) {
