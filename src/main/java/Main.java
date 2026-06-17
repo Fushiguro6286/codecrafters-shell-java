@@ -26,12 +26,15 @@ public class Main {
 
             // Extract output/error redirection
             String outputFile = null;
+            boolean outputAppend = false;
             String errorFile = null;
             List<String> cleanTokens = new ArrayList<>();
             for (int i = 0; i < tokens.size(); i++) {
                 String tok = tokens.get(i);
                 if ((tok.equals(">") || tok.equals("1>")) && i + 1 < tokens.size()) {
-                    outputFile = tokens.get(++i);
+                    outputFile = tokens.get(++i); outputAppend = false;
+                } else if ((tok.equals(">>") || tok.equals("1>>")) && i + 1 < tokens.size()) {
+                    outputFile = tokens.get(++i); outputAppend = true;
                 } else if (tok.equals("2>") && i + 1 < tokens.size()) {
                     errorFile = tokens.get(++i);
                 } else {
@@ -42,7 +45,7 @@ public class Main {
             if (tokens.isEmpty()) continue;
 
             // Create redirection files eagerly (even if nothing is written)
-            if (outputFile != null) new FileOutputStream(outputFile).close();
+            if (outputFile != null) new FileOutputStream(outputFile, outputAppend).close();
             if (errorFile != null) new FileOutputStream(errorFile).close();
 
             String command = tokens.get(0);
@@ -53,7 +56,7 @@ public class Main {
                 int code = cmdArgs.isEmpty() ? 0 : Integer.parseInt(cmdArgs.get(0));
                 System.exit(code);
             } else if (command.equals("pwd")) {
-                printLine(currentDir.toString(), outputFile, errorFile);
+                printLine(currentDir.toString(), outputFile, outputAppend, errorFile);
             } else if (command.equals("cd")) {
                 String target = cmdArgs.isEmpty() ? null : cmdArgs.get(0);
                 if (target == null) target = System.getenv("HOME");
@@ -67,9 +70,10 @@ public class Main {
                     currentDir = newDir;
                 } else {
                     printErr("cd: " + target + ": No such file or directory", errorFile);
+
                 }
             } else if (command.equals("echo")) {
-                printLine(String.join(" ", cmdArgs), outputFile, errorFile);
+                printLine(String.join(" ", cmdArgs), outputFile, outputAppend, errorFile);
             } else if (command.equals("type")) {
                 String arg = cmdArgs.isEmpty() ? "" : cmdArgs.get(0);
                 String msg;
@@ -79,7 +83,7 @@ public class Main {
                     String found = findInPath(arg);
                     msg = found != null ? arg + " is " + found : arg + ": not found";
                 }
-                printLine(msg, outputFile, errorFile);
+                printLine(msg, outputFile, outputAppend, errorFile);
             } else {
                 String execPath = findInPath(command);
                 if (execPath != null) {
@@ -89,7 +93,10 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(cmd)
                         .directory(currentDir.toFile())
                         .inheritIO();
-                    if (outputFile != null) pb.redirectOutput(new File(outputFile));
+                    if (outputFile != null) {
+                        if (outputAppend) pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(outputFile)));
+                        else pb.redirectOutput(new File(outputFile));
+                    }
                     if (errorFile != null) pb.redirectError(new File(errorFile));
                     pb.start().waitFor();
                 } else {
@@ -99,9 +106,9 @@ public class Main {
         }
     }
 
-    static void printLine(String msg, String outputFile, String errorFile) throws Exception {
+    static void printLine(String msg, String outputFile, boolean append, String errorFile) throws Exception {
         if (outputFile != null) {
-            try (PrintStream ps = new PrintStream(new FileOutputStream(outputFile))) {
+            try (PrintStream ps = new PrintStream(new FileOutputStream(outputFile, append))) {
                 ps.println(msg);
             }
         } else {
