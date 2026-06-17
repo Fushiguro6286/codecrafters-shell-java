@@ -9,6 +9,12 @@ public class Main {
             if (!scanner.hasNextLine()) break;
             String input = scanner.nextLine().trim();
             if (input.isEmpty()) continue;
+            String[] parts = input.split("\\s+", 2);
+            String command = parts[0];
+            if (command.equals("exit")) {
+                int code = (parts.length > 1) ? Integer.parseInt(parts[1]) : 0;
+                System.exit(code);
+            }
             System.out.println(input + ": command not found");
         }
     }
