@@ -37,7 +37,7 @@ public class Main {
                 String execPath = findInPath(command);
                 if (execPath != null) {
                     List<String> cmd = new ArrayList<>();
-                    cmd.add(execPath);
+                    cmd.add(command);
                     if (parts.length > 1) {
                         for (String arg : parts[1].split("\\s+")) cmd.add(arg);
                     }
