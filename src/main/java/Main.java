@@ -29,7 +29,10 @@ public class Main {
             } else if (command.equals("cd")) {
                 String target = parts.length > 1 ? parts[1] : System.getenv("HOME");
                 if (target == null) target = System.getProperty("user.home");
-                if (target.equals("~")) target = System.getProperty("user.home");
+                if (target.equals("~")) {
+                    target = System.getenv("HOME");
+                    if (target == null) target = System.getProperty("user.home");
+                }
                 Path newDir = currentDir.resolve(target).normalize();
                 if (Files.isDirectory(newDir)) {
                     currentDir = newDir;
