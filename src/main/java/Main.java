@@ -24,13 +24,16 @@ public class Main {
             List<String> tokens = parseArgs(input);
             if (tokens.isEmpty()) continue;
 
-            // Extract output redirection
+            // Extract output/error redirection
             String outputFile = null;
+            String errorFile = null;
             List<String> cleanTokens = new ArrayList<>();
             for (int i = 0; i < tokens.size(); i++) {
                 String tok = tokens.get(i);
                 if ((tok.equals(">") || tok.equals("1>")) && i + 1 < tokens.size()) {
                     outputFile = tokens.get(++i);
+                } else if (tok.equals("2>") && i + 1 < tokens.size()) {
+                    errorFile = tokens.get(++i);
                 } else {
                     cleanTokens.add(tok);
                 }
@@ -46,7 +49,7 @@ public class Main {
                 int code = cmdArgs.isEmpty() ? 0 : Integer.parseInt(cmdArgs.get(0));
                 System.exit(code);
             } else if (command.equals("pwd")) {
-                printLine(currentDir.toString(), outputFile);
+                printLine(currentDir.toString(), outputFile, errorFile);
             } else if (command.equals("cd")) {
                 String target = cmdArgs.isEmpty() ? null : cmdArgs.get(0);
                 if (target == null) target = System.getenv("HOME");
@@ -59,10 +62,10 @@ public class Main {
                 if (Files.isDirectory(newDir)) {
                     currentDir = newDir;
                 } else {
-                    System.out.println("cd: " + target + ": No such file or directory");
+                    printErr("cd: " + target + ": No such file or directory", errorFile);
                 }
             } else if (command.equals("echo")) {
-                printLine(String.join(" ", cmdArgs), outputFile);
+                printLine(String.join(" ", cmdArgs), outputFile, errorFile);
             } else if (command.equals("type")) {
                 String arg = cmdArgs.isEmpty() ? "" : cmdArgs.get(0);
                 String msg;
@@ -72,7 +75,7 @@ public class Main {
                     String found = findInPath(arg);
                     msg = found != null ? arg + " is " + found : arg + ": not found";
                 }
-                printLine(msg, outputFile);
+                printLine(msg, outputFile, errorFile);
             } else {
                 String execPath = findInPath(command);
                 if (execPath != null) {
@@ -82,9 +85,8 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(cmd)
                         .directory(currentDir.toFile())
                         .inheritIO();
-                    if (outputFile != null) {
-                        pb.redirectOutput(new File(outputFile));
-                    }
+                    if (outputFile != null) pb.redirectOutput(new File(outputFile));
+                    if (errorFile != null) pb.redirectError(new File(errorFile));
                     pb.start().waitFor();
                 } else {
                     System.out.println(command + ": command not found");
@@ -93,13 +95,23 @@ public class Main {
         }
     }
 
-    static void printLine(String msg, String outputFile) throws Exception {
+    static void printLine(String msg, String outputFile, String errorFile) throws Exception {
         if (outputFile != null) {
             try (PrintStream ps = new PrintStream(new FileOutputStream(outputFile))) {
                 ps.println(msg);
             }
         } else {
             System.out.println(msg);
+        }
+    }
+
+    static void printErr(String msg, String errorFile) throws Exception {
+        if (errorFile != null) {
+            try (PrintStream ps = new PrintStream(new FileOutputStream(errorFile))) {
+                ps.println(msg);
+            }
+        } else {
+            System.err.println(msg);
         }
     }
 
