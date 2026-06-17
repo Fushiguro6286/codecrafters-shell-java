@@ -14,8 +14,11 @@ public class Main {
             if (command.equals("exit")) {
                 int code = (parts.length > 1) ? Integer.parseInt(parts[1]) : 0;
                 System.exit(code);
+            } else if (command.equals("echo")) {
+                System.out.println(parts.length > 1 ? parts[1] : "");
+            } else {
+                System.out.println(input + ": command not found");
             }
-            System.out.println(input + ": command not found");
         }
     }
 }
