@@ -1,3 +1,4 @@
+import java.io.File;
 import java.util.Scanner;
 import java.util.Set;
 
@@ -23,11 +24,26 @@ public class Main {
                 if (builtins.contains(arg)) {
                     System.out.println(arg + " is a shell builtin");
                 } else {
-                    System.out.println(arg + ": not found");
+                    String found = findInPath(arg);
+                    if (found != null) {
+                        System.out.println(arg + " is " + found);
+                    } else {
+                        System.out.println(arg + ": not found");
+                    }
                 }
             } else {
                 System.out.println(command + ": command not found");
             }
         }
+    }
+
+    static String findInPath(String command) {
+        String path = System.getenv("PATH");
+        if (path == null) return null;
+        for (String dir : path.split(File.pathSeparator)) {
+            File f = new File(dir, command);
+            if (f.isFile() && f.canExecute()) return f.getPath();
+        }
+        return null;
     }
 }
