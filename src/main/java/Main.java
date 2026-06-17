@@ -15,10 +15,12 @@ public class Main {
             if (input.isEmpty()) continue;
             String[] parts = input.split("\\s+", 2);
             String command = parts[0];
-            Set<String> builtins = Set.of("echo", "exit", "type");
+            Set<String> builtins = Set.of("echo", "exit", "type", "pwd");
             if (command.equals("exit")) {
                 int code = (parts.length > 1) ? Integer.parseInt(parts[1]) : 0;
                 System.exit(code);
+            } else if (command.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
             } else if (command.equals("echo")) {
                 System.out.println(parts.length > 1 ? parts[1] : "");
             } else if (command.equals("type")) {
