@@ -41,6 +41,10 @@ public class Main {
             tokens = cleanTokens;
             if (tokens.isEmpty()) continue;
 
+            // Create redirection files eagerly (even if nothing is written)
+            if (outputFile != null) new FileOutputStream(outputFile).close();
+            if (errorFile != null) new FileOutputStream(errorFile).close();
+
             String command = tokens.get(0);
             List<String> cmdArgs = tokens.subList(1, tokens.size());
 
