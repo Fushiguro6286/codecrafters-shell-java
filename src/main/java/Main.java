@@ -1,4 +1,6 @@
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 import java.util.Set;
 
@@ -32,7 +34,17 @@ public class Main {
                     }
                 }
             } else {
-                System.out.println(command + ": command not found");
+                String execPath = findInPath(command);
+                if (execPath != null) {
+                    List<String> cmd = new ArrayList<>();
+                    cmd.add(execPath);
+                    if (parts.length > 1) {
+                        for (String arg : parts[1].split("\\s+")) cmd.add(arg);
+                    }
+                    new ProcessBuilder(cmd).inheritIO().start().waitFor();
+                } else {
+                    System.out.println(command + ": command not found");
+                }
             }
         }
     }
