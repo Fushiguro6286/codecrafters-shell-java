@@ -1,10 +1,15 @@
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 import java.util.Set;
 
 public class Main {
+    static Path currentDir = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         while (true) {
@@ -15,12 +20,22 @@ public class Main {
             if (input.isEmpty()) continue;
             String[] parts = input.split("\\s+", 2);
             String command = parts[0];
-            Set<String> builtins = Set.of("echo", "exit", "type", "pwd");
+            Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
             if (command.equals("exit")) {
                 int code = (parts.length > 1) ? Integer.parseInt(parts[1]) : 0;
                 System.exit(code);
             } else if (command.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
+                System.out.println(currentDir.toString());
+            } else if (command.equals("cd")) {
+                String target = parts.length > 1 ? parts[1] : System.getenv("HOME");
+                if (target == null) target = System.getProperty("user.home");
+                if (target.equals("~")) target = System.getProperty("user.home");
+                Path newDir = currentDir.resolve(target).normalize();
+                if (Files.isDirectory(newDir)) {
+                    currentDir = newDir;
+                } else {
+                    System.out.println("cd: " + target + ": No such file or directory");
+                }
             } else if (command.equals("echo")) {
                 System.out.println(parts.length > 1 ? parts[1] : "");
             } else if (command.equals("type")) {
@@ -43,7 +58,11 @@ public class Main {
                     if (parts.length > 1) {
                         for (String arg : parts[1].split("\\s+")) cmd.add(arg);
                     }
-                    new ProcessBuilder(cmd).inheritIO().start().waitFor();
+                    new ProcessBuilder(cmd)
+                        .directory(currentDir.toFile())
+                        .inheritIO()
+                        .start()
+                        .waitFor();
                 } else {
                     System.out.println(command + ": command not found");
                 }
