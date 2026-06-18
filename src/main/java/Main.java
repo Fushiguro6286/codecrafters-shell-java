@@ -71,7 +71,7 @@ public class Main {
                 jobs.removeIf(j -> !j.process().isAlive());
                 for (int ji = 0; ji < jobs.size(); ji++) {
                     Job j = jobs.get(ji);
-                    String marker = (ji == jobs.size() - 1) ? "+" : "-";
+                    String marker = (ji == jobs.size() - 1) ? "+" : (ji == jobs.size() - 2) ? "-" : " ";
                     System.out.printf("[%d]%s  %-24s%s &%n", j.number(), marker, "Running", j.command());
                 }
             } else if (command.equals("pwd")) {
