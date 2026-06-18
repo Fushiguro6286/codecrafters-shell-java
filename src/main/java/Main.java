@@ -11,6 +11,7 @@ import java.util.Set;
 
 public class Main {
     static Path currentDir = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
+    static int nextJobNumber = 1;
 
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
@@ -45,6 +46,11 @@ public class Main {
                 }
             }
             tokens = cleanTokens;
+            if (tokens.isEmpty()) continue;
+
+            // Detect background job operator
+            boolean background = !tokens.isEmpty() && tokens.get(tokens.size() - 1).equals("&");
+            if (background) tokens = new ArrayList<>(tokens.subList(0, tokens.size() - 1));
             if (tokens.isEmpty()) continue;
 
             // Create redirection files eagerly (even if nothing is written)
@@ -105,7 +111,13 @@ public class Main {
                         if (errorAppend) pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(errorFile)));
                         else pb.redirectError(new File(errorFile));
                     }
-                    pb.start().waitFor();
+                    Process proc = pb.start();
+                    if (background) {
+                        int jobNum = nextJobNumber++;
+                        System.out.println("[" + jobNum + "] " + proc.pid());
+                    } else {
+                        proc.waitFor();
+                    }
                 } else {
                     System.out.println(command + ": command not found");
                 }
