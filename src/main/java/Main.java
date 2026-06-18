@@ -35,6 +35,30 @@ public class Main {
             List<String> tokens = parseArgs(input);
             if (tokens.isEmpty()) continue;
 
+            // Handle pipeline
+            if (tokens.contains("|")) {
+                List<List<String>> segments = new ArrayList<>();
+                List<String> seg = new ArrayList<>();
+                for (String tok : tokens) {
+                    if (tok.equals("|")) { segments.add(seg); seg = new ArrayList<>(); }
+                    else seg.add(tok);
+                }
+                segments.add(seg);
+                List<ProcessBuilder> pbs = new ArrayList<>();
+                for (List<String> s : segments) {
+                    if (s.isEmpty()) continue;
+                    pbs.add(new ProcessBuilder(s).directory(currentDir.toFile()));
+                }
+                if (!pbs.isEmpty()) {
+                    pbs.get(0).redirectInput(ProcessBuilder.Redirect.INHERIT);
+                    pbs.get(pbs.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    for (ProcessBuilder pb : pbs) pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    List<Process> procs = ProcessBuilder.startPipeline(pbs);
+                    for (Process p : procs) p.waitFor();
+                }
+                continue;
+            }
+
             // Extract output/error redirection
             String outputFile = null;
             boolean outputAppend = false;
