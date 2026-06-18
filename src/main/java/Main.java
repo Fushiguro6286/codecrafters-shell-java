@@ -19,6 +19,7 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         while (true) {
+            reapJobs();
             System.out.print("$ ");
             System.out.flush();
             if (!scanner.hasNextLine()) break;
@@ -68,16 +69,12 @@ public class Main {
                 int code = cmdArgs.isEmpty() ? 0 : Integer.parseInt(cmdArgs.get(0));
                 System.exit(code);
             } else if (command.equals("jobs")) {
+                reapJobs();
                 for (int ji = 0; ji < jobs.size(); ji++) {
                     Job j = jobs.get(ji);
                     String marker = (ji == jobs.size() - 1) ? "+" : (ji == jobs.size() - 2) ? "-" : " ";
-                    if (j.process().isAlive()) {
-                        System.out.printf("[%d]%s  %-24s%s &%n", j.number(), marker, "Running", j.command());
-                    } else {
-                        System.out.printf("[%d]%s  %-24s%s%n", j.number(), marker, "Done", j.command());
-                    }
+                    System.out.printf("[%d]%s  %-24s%s &%n", j.number(), marker, "Running", j.command());
                 }
-                jobs.removeIf(j -> !j.process().isAlive());
             } else if (command.equals("pwd")) {
                 printLine(currentDir.toString(), outputFile, outputAppend, errorFile);
             } else if (command.equals("cd")) {
@@ -157,6 +154,19 @@ public class Main {
         } else {
             System.err.println(msg);
         }
+    }
+
+    static void reapJobs() {
+        List<Job> done = new ArrayList<>();
+        for (int ji = 0; ji < jobs.size(); ji++) {
+            Job j = jobs.get(ji);
+            if (!j.process().isAlive()) {
+                String marker = (ji == jobs.size() - 1) ? "+" : (ji == jobs.size() - 2) ? "-" : " ";
+                System.out.printf("[%d]%s  %-24s%s%n", j.number(), marker, "Done", j.command());
+                done.add(j);
+            }
+        }
+        jobs.removeAll(done);
     }
 
     static List<String> parseArgs(String input) {
