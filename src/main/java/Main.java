@@ -69,12 +69,16 @@ public class Main {
                 int code = cmdArgs.isEmpty() ? 0 : Integer.parseInt(cmdArgs.get(0));
                 System.exit(code);
             } else if (command.equals("jobs")) {
-                reapJobs();
                 for (int ji = 0; ji < jobs.size(); ji++) {
                     Job j = jobs.get(ji);
                     String marker = (ji == jobs.size() - 1) ? "+" : (ji == jobs.size() - 2) ? "-" : " ";
-                    System.out.printf("[%d]%s  %-24s%s &%n", j.number(), marker, "Running", j.command());
+                    if (j.process().isAlive()) {
+                        System.out.printf("[%d]%s  %-24s%s &%n", j.number(), marker, "Running", j.command());
+                    } else {
+                        System.out.printf("[%d]%s  %-24s%s%n", j.number(), marker, "Done", j.command());
+                    }
                 }
+                jobs.removeIf(j -> !j.process().isAlive());
             } else if (command.equals("pwd")) {
                 printLine(currentDir.toString(), outputFile, outputAppend, errorFile);
             } else if (command.equals("cd")) {
