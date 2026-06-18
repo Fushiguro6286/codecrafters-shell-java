@@ -13,6 +13,9 @@ public class Main {
     static Path currentDir = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
     static int nextJobNumber = 1;
 
+    record Job(int number, Process process, String command) {}
+    static List<Job> jobs = new ArrayList<>();
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         while (true) {
@@ -65,7 +68,12 @@ public class Main {
                 int code = cmdArgs.isEmpty() ? 0 : Integer.parseInt(cmdArgs.get(0));
                 System.exit(code);
             } else if (command.equals("jobs")) {
-                // no output when no background jobs
+                jobs.removeIf(j -> !j.process().isAlive());
+                for (int ji = 0; ji < jobs.size(); ji++) {
+                    Job j = jobs.get(ji);
+                    String marker = (ji == jobs.size() - 1) ? "+" : "-";
+                    System.out.printf("[%d]%s  %-24s%s &%n", j.number(), marker, "Running", j.command());
+                }
             } else if (command.equals("pwd")) {
                 printLine(currentDir.toString(), outputFile, outputAppend, errorFile);
             } else if (command.equals("cd")) {
@@ -114,6 +122,8 @@ public class Main {
                     Process proc = pb.start();
                     if (background) {
                         int jobNum = nextJobNumber++;
+                        String cmdStr = String.join(" ", cmd);
+                        jobs.add(new Job(jobNum, proc, cmdStr));
                         System.out.println("[" + jobNum + "] " + proc.pid());
                     } else {
                         proc.waitFor();
