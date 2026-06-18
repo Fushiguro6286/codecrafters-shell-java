@@ -11,10 +11,16 @@ import java.util.Set;
 
 public class Main {
     static Path currentDir = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
-    static int nextJobNumber = 1;
-
     record Job(int number, Process process, String command) {}
     static List<Job> jobs = new ArrayList<>();
+
+    static int nextAvailableJobNumber() {
+        java.util.Set<Integer> used = new java.util.HashSet<>();
+        for (Job j : jobs) used.add(j.number());
+        int n = 1;
+        while (used.contains(n)) n++;
+        return n;
+    }
 
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
@@ -126,7 +132,7 @@ public class Main {
                     }
                     Process proc = pb.start();
                     if (background) {
-                        int jobNum = nextJobNumber++;
+                        int jobNum = nextAvailableJobNumber();
                         String cmdStr = String.join(" ", cmd);
                         jobs.add(new Job(jobNum, proc, cmdStr));
                         System.out.println("[" + jobNum + "] " + proc.pid());
