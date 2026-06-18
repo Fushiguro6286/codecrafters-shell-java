@@ -54,10 +54,12 @@ public class Main {
             String command = tokens.get(0);
             List<String> cmdArgs = tokens.subList(1, tokens.size());
 
-            Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd");
+            Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
             if (command.equals("exit")) {
                 int code = cmdArgs.isEmpty() ? 0 : Integer.parseInt(cmdArgs.get(0));
                 System.exit(code);
+            } else if (command.equals("jobs")) {
+                // no output when no background jobs
             } else if (command.equals("pwd")) {
                 printLine(currentDir.toString(), outputFile, outputAppend, errorFile);
             } else if (command.equals("cd")) {
