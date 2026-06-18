@@ -1,5 +1,8 @@
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +16,7 @@ public class Main {
     static Path currentDir = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
     record Job(int number, Process process, String command) {}
     static List<Job> jobs = new ArrayList<>();
+    static final Set<String> BUILTINS = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
 
     static int nextAvailableJobNumber() {
         java.util.Set<Integer> used = new java.util.HashSet<>();
@@ -44,18 +48,7 @@ public class Main {
                     else seg.add(tok);
                 }
                 segments.add(seg);
-                List<ProcessBuilder> pbs = new ArrayList<>();
-                for (List<String> s : segments) {
-                    if (s.isEmpty()) continue;
-                    pbs.add(new ProcessBuilder(s).directory(currentDir.toFile()));
-                }
-                if (!pbs.isEmpty()) {
-                    pbs.get(0).redirectInput(ProcessBuilder.Redirect.INHERIT);
-                    pbs.get(pbs.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                    for (ProcessBuilder pb : pbs) pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    List<Process> procs = ProcessBuilder.startPipeline(pbs);
-                    for (Process p : procs) p.waitFor();
-                }
+                runPipeline(segments);
                 continue;
             }
 
@@ -94,7 +87,6 @@ public class Main {
             String command = tokens.get(0);
             List<String> cmdArgs = tokens.subList(1, tokens.size());
 
-            Set<String> builtins = Set.of("echo", "exit", "type", "pwd", "cd", "jobs");
             if (command.equals("exit")) {
                 int code = cmdArgs.isEmpty() ? 0 : Integer.parseInt(cmdArgs.get(0));
                 System.exit(code);
@@ -130,7 +122,7 @@ public class Main {
             } else if (command.equals("type")) {
                 String arg = cmdArgs.isEmpty() ? "" : cmdArgs.get(0);
                 String msg;
-                if (builtins.contains(arg)) {
+                if (BUILTINS.contains(arg)) {
                     msg = arg + " is a shell builtin";
                 } else {
                     String found = findInPath(arg);
@@ -165,6 +157,111 @@ public class Main {
                     }
                 } else {
                     System.out.println(command + ": command not found");
+                }
+            }
+        }
+    }
+
+    static void runPipeline(List<List<String>> segments) throws Exception {
+        int n = segments.size();
+
+        // Fast path: all external — use OS-level pipe via startPipeline
+        boolean allExternal = segments.stream().allMatch(s -> !s.isEmpty() && !BUILTINS.contains(s.get(0)));
+        if (allExternal) {
+            List<ProcessBuilder> pbs = new ArrayList<>();
+            for (List<String> s : segments) {
+                if (!s.isEmpty()) pbs.add(new ProcessBuilder(s).directory(currentDir.toFile()));
+            }
+            pbs.get(0).redirectInput(ProcessBuilder.Redirect.INHERIT);
+            pbs.get(pbs.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
+            for (ProcessBuilder pb : pbs) pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+            List<Process> procs = ProcessBuilder.startPipeline(pbs);
+            for (Process p : procs) p.waitFor();
+            return;
+        }
+
+        // Mixed pipeline: connect segments with PipedStreams, run builtins in threads
+        PipedOutputStream[] writeEnds = new PipedOutputStream[n - 1];
+        PipedInputStream[] readEnds = new PipedInputStream[n - 1];
+        for (int i = 0; i < n - 1; i++) {
+            writeEnds[i] = new PipedOutputStream();
+            readEnds[i] = new PipedInputStream(writeEnds[i]);
+        }
+
+        List<Thread> threads = new ArrayList<>();
+
+        for (int i = 0; i < n; i++) {
+            final List<String> seg = segments.get(i);
+            final PipedInputStream stdinPipe = (i == 0) ? null : readEnds[i - 1];
+            final PipedOutputStream stdoutPipe = (i == n - 1) ? null : writeEnds[i];
+
+            if (!seg.isEmpty() && BUILTINS.contains(seg.get(0))) {
+                // Drain stdin so upstream process doesn't block
+                if (stdinPipe != null) {
+                    Thread drainer = new Thread(() -> {
+                        try { stdinPipe.transferTo(OutputStream.nullOutputStream()); } catch (Exception e) {}
+                    });
+                    drainer.setDaemon(true);
+                    drainer.start();
+                }
+                Thread t = new Thread(() -> {
+                    PrintStream ps = (stdoutPipe != null) ? new PrintStream(stdoutPipe) : System.out;
+                    runBuiltinForPipeline(seg, ps);
+                    ps.flush();
+                    if (stdoutPipe != null) ps.close();
+                });
+                t.start();
+                threads.add(t);
+            } else {
+                // External process
+                ProcessBuilder pb = new ProcessBuilder(seg).directory(currentDir.toFile());
+                pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                if (stdinPipe == null) pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                if (stdoutPipe == null) pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+
+                Process p = pb.start();
+
+                if (stdinPipe != null) {
+                    OutputStream procIn = p.getOutputStream();
+                    Thread feeder = new Thread(() -> {
+                        try { stdinPipe.transferTo(procIn); procIn.close(); } catch (Exception e) {}
+                    });
+                    feeder.setDaemon(true);
+                    feeder.start();
+                }
+
+                if (stdoutPipe != null) {
+                    java.io.InputStream procOut = p.getInputStream();
+                    Thread drainer = new Thread(() -> {
+                        try { procOut.transferTo(stdoutPipe); stdoutPipe.close(); } catch (Exception e) {}
+                    });
+                    drainer.start();
+                    threads.add(drainer);
+                }
+
+                Process fp = p;
+                Thread waiter = new Thread(() -> { try { fp.waitFor(); } catch (Exception e) {} });
+                waiter.start();
+                threads.add(waiter);
+            }
+        }
+
+        for (Thread t : threads) t.join();
+    }
+
+    static void runBuiltinForPipeline(List<String> seg, PrintStream out) {
+        String cmd = seg.get(0);
+        List<String> args = seg.subList(1, seg.size());
+        switch (cmd) {
+            case "echo" -> out.println(String.join(" ", args));
+            case "pwd"  -> out.println(currentDir.toString());
+            case "type" -> {
+                String arg = args.isEmpty() ? "" : args.get(0);
+                if (BUILTINS.contains(arg)) {
+                    out.println(arg + " is a shell builtin");
+                } else {
+                    String found = findInPath(arg);
+                    out.println(found != null ? arg + " is " + found : arg + ": not found");
                 }
             }
         }
