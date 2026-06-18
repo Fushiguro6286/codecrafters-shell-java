@@ -28,6 +28,7 @@ public class Main {
             String outputFile = null;
             boolean outputAppend = false;
             String errorFile = null;
+            boolean errorAppend = false;
             List<String> cleanTokens = new ArrayList<>();
             for (int i = 0; i < tokens.size(); i++) {
                 String tok = tokens.get(i);
@@ -36,7 +37,9 @@ public class Main {
                 } else if ((tok.equals(">>") || tok.equals("1>>")) && i + 1 < tokens.size()) {
                     outputFile = tokens.get(++i); outputAppend = true;
                 } else if (tok.equals("2>") && i + 1 < tokens.size()) {
-                    errorFile = tokens.get(++i);
+                    errorFile = tokens.get(++i); errorAppend = false;
+                } else if (tok.equals("2>>") && i + 1 < tokens.size()) {
+                    errorFile = tokens.get(++i); errorAppend = true;
                 } else {
                     cleanTokens.add(tok);
                 }
@@ -46,7 +49,7 @@ public class Main {
 
             // Create redirection files eagerly (even if nothing is written)
             if (outputFile != null) new FileOutputStream(outputFile, outputAppend).close();
-            if (errorFile != null) new FileOutputStream(errorFile).close();
+            if (errorFile != null) new FileOutputStream(errorFile, errorAppend).close();
 
             String command = tokens.get(0);
             List<String> cmdArgs = tokens.subList(1, tokens.size());
@@ -69,8 +72,7 @@ public class Main {
                 if (Files.isDirectory(newDir)) {
                     currentDir = newDir;
                 } else {
-                    printErr("cd: " + target + ": No such file or directory", errorFile);
-
+                    printErr("cd: " + target + ": No such file or directory", errorFile, errorAppend);
                 }
             } else if (command.equals("echo")) {
                 printLine(String.join(" ", cmdArgs), outputFile, outputAppend, errorFile);
@@ -97,7 +99,10 @@ public class Main {
                         if (outputAppend) pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(outputFile)));
                         else pb.redirectOutput(new File(outputFile));
                     }
-                    if (errorFile != null) pb.redirectError(new File(errorFile));
+                    if (errorFile != null) {
+                        if (errorAppend) pb.redirectError(ProcessBuilder.Redirect.appendTo(new File(errorFile)));
+                        else pb.redirectError(new File(errorFile));
+                    }
                     pb.start().waitFor();
                 } else {
                     System.out.println(command + ": command not found");
@@ -116,9 +121,9 @@ public class Main {
         }
     }
 
-    static void printErr(String msg, String errorFile) throws Exception {
+    static void printErr(String msg, String errorFile, boolean append) throws Exception {
         if (errorFile != null) {
-            try (PrintStream ps = new PrintStream(new FileOutputStream(errorFile))) {
+            try (PrintStream ps = new PrintStream(new FileOutputStream(errorFile, append))) {
                 ps.println(msg);
             }
         } else {
